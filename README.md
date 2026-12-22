@@ -1,23 +1,20 @@
 # portfolio
 
-To install dependencies:
+Portfolio / CV en ligne : front React (Vite) et API Elysia, reliés par Eden, dans un monorepo Bun.
 
-```bash
-bun install
+```
+apps/api   # Elysia API (exports its `App` type for Eden)
+apps/web   # React front (Vite), talks to the API through Eden
+packages/  # shared code, if needed
 ```
 
-To run:
+## Commandes
 
 ```bash
-bun run index.ts
+bun install          # install all workspace dependencies
+bun run dev          # front on http://localhost:5173, API on http://localhost:3000
+bun run test           # run tests of every app (not `bun test`: each app has its own bunfig.toml)
+bun run test:coverage  # same, fails if a file is under 90 % coverage
+bun run typecheck      # type-check every app
+bun run build        # production build
 ```
-
-To type check:
-
-```bash
-bun check
-```
-
-Run `bun lint` to find problems in the code and `bun fmt` to format it.
-
-This project was created using `bun init` in bun v1.5.0. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
