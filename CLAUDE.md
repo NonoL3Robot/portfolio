@@ -51,6 +51,7 @@ packages/   # code partagé si besoin (types, config)
 .github/workflows/   # pipelines CI/CD
 ```
 
+- En production, une seule image Docker (`Dockerfile` à la racine) : l'API Elysia sert aussi le front buildé (`apps/api/src/server.ts`, plugin `@elysia/static`, dossier donné par `WEB_DIST`). En développement, c'est Vite qui sert le front.
 - Le back exporte le type de son app (`export type App = typeof app`). Le front l'importe **uniquement en tant que type** pour Eden : on ne copie jamais de types à la main entre front et back.
 - Les variables d'environnement (`DATABASE_URL`, secrets d'auth…) vivent dans des fichiers `.env` jamais commités. Tiens à jour un `.env.example` sans valeurs réelles.
 
@@ -78,8 +79,8 @@ Note : `bun run dev` utilise `--parallel`. Sans ce flag, `--filter` respecte l'o
 2. Elle arrive sur `main` par une pull request.
 3. Quand `main` reçoit un merge, la pipeline (`.github/workflows/ci.yml`) :
    1. installe les dépendances (`--frozen-lockfile`), vérifie les types et lance les tests avec la couverture (`bun run test:coverage`). **Si un test échoue ou si la couverture passe sous le seuil, tout s'arrête et rien n'est déployé.**
-   2. build l'application ;
-   3. lance Lighthouse CI sur le build. **Si un score passe sous le seuil, rien n'est déployé.**
+   2. build l'application, puis l'image Docker (job `docker`, lancé seulement si le job `ci` réussit), et la vérifie par un smoke test : `/api/health`, la page d'accueil, une route de la SPA, une 404 sur `/api`, et l'utilisateur non-root. Après un merge sur `main` uniquement, cette image testée est publiée sur GitHub Container Registry (`ghcr.io/nonol3robot/portfolio`, tags `sha-<commit>` et `latest`) ;
+   3. lance Lighthouse CI. **Indicatif seulement : un score bas est signalé mais ne bloque jamais le déploiement.**
    4. applique les migrations de production (`prisma migrate deploy`) ;
    5. déploie sur le VPS Hostinger.
 
@@ -103,6 +104,7 @@ Objectif : une couverture aussi complète que possible, sur le back **et** le fr
 
 - Le seuil est défini dans `apps/*/bunfig.toml` (`coverageThreshold`) : **90 % minimum** de lignes et de fonctions. Il s'applique **fichier par fichier**, pas en moyenne. Ne jamais le baisser pour faire passer la CI.
 - Les points d'entrée (`apps/api/src/index.ts`, `apps/web/src/main.tsx`) ne sont importés par aucun test et sont donc absents du rapport : c'est voulu, ils doivent rester minimaux.
+- `server.test.ts` fait tourner ses tests avec `NODE_ENV` à `development` puis à `production` : le plugin static enregistre ses routes différemment selon le mode, et une régression n'apparaissait qu'en production.
 - Avec Eden, une requête ne rejette jamais : erreurs HTTP et réseau arrivent dans `error`. Pas de `.catch()` / `try` autour d'un appel Eden (ce serait du code mort).
 - Attention : `bun test --coverage` ne mesure que les fichiers importés par au moins un test. Un fichier jamais importé n'apparaît pas dans le rapport, ce qui peut gonfler le pourcentage. Vérifier que chaque module de `src/` est bien couvert.
 - Le chiffre n'est pas une fin en soi : on teste des **comportements** (ce que voit l'utilisateur, ce que renvoie l'API), pas des détails d'implémentation. Un test qui exécute du code sans rien vérifier ne compte pas.
@@ -113,7 +115,7 @@ Objectif : une couverture aussi complète que possible, sur le back **et** le fr
 
 ## Performance et score Lighthouse
 
-Objectif : un score **≥ 90 dans les quatre catégories** (Performance, Accessibilité, Bonnes pratiques, SEO), vérifié par Lighthouse CI dans la pipeline (seuils dans `apps/web/lighthouserc.json`).
+Objectif : un score **≥ 90 dans les quatre catégories** (Performance, Accessibilité, Bonnes pratiques, SEO), mesuré par Lighthouse CI dans la pipeline (seuils dans `apps/web/lighthouserc.json`, en mode avertissement : indicatif, jamais bloquant).
 
 À respecter pendant le développement :
 - **Performance** : bundle JS le plus léger possible (vérifier le poids avant d'ajouter une dépendance), chargement différé des pages secondaires (`React.lazy`), images en WebP/AVIF avec `width`/`height` explicites et `loading="lazy"` sous la ligne de flottaison, polices auto-hébergées avec `font-display: swap`, compression et cache HTTP côté serveur.
@@ -129,8 +131,12 @@ Si une modification fait baisser un score, signale-le et propose une correction 
 
 - [x] Outil de build du front : Vite
 - [ ] Méthode d'authentification (session par cookie ou JWT ; un seul compte admin ?)
-- [ ] Façon de faire tourner l'app sur le VPS (Docker ou process Bun géré par systemd) et reverse proxy (Caddy ou Nginx) pour le HTTPS
-- [ ] Le back sert-il aussi le front buildé, ou sont-ils déployés séparément ?
+- [x] Façon de faire tourner l'app sur le VPS : image Docker (`oven/bun-slim`, bundle JS, utilisateur non-root)
+- [ ] Reverse proxy pour le HTTPS (Caddy ou Nginx)
+- [x] Transport de l'image vers le VPS : GitHub Container Registry, publiée par la CI après chaque merge sur `main`
+- [ ] Visibilité du paquet GHCR : public (le VPS télécharge sans identifiant) ou privé (le VPS a besoin d'un token `read:packages`)
+- [x] Le back sert aussi le front buildé (plugin `@elysia/static`), un seul conteneur
+- [x] Lighthouse CI : indicatif, non bloquant
 - [ ] Bibliothèque de styles (Tailwind, CSS Modules…)
 - [x] Rendu des pages publiques : SPA React classique (passage au SSR avec Vite envisageable plus tard si les scores l'exigent)
 - [x] CI/CD : GitHub Actions

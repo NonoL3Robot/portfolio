@@ -1,7 +1,10 @@
-import { app } from "./app";
+import { createServer } from "./server";
 
 const port = Number(process.env.PORT ?? 3000);
 
-app.listen(port);
+// WEB_DIST is set in the Docker image; in development Vite serves the front.
+const server = await createServer(process.env.WEB_DIST);
 
-console.log(`API listening on http://localhost:${port}`);
+server.listen(port);
+
+console.log(`Server listening on http://localhost:${port}`);
