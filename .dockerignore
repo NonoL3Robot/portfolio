@@ -1,0 +1,10 @@
+# Only what the build needs goes into the Docker build context.
+**/node_modules
+**/dist
+coverage
+.git
+.github
+.idea
+claude_docs
+**/.env*
+!**/.env.example

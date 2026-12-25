@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@elysia/static": "^1.4.12",
     "elysia": "^1.4.34"
   }
 }
